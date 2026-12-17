@@ -480,7 +480,7 @@ button { font: inherit; color: inherit; }
     .facts { margin-top: 12pt; }
     .about { background: none; color: #000; }
     .about-grid { display: block; }
-    .about-body { padding: 0 0 12pt; }
+    .about-body { padding: 0 24px 12pt; }
     .section { padding: 16pt 0; }
     .band { background: none; border: 0; }
     .section-head { margin-bottom: 10pt; }
