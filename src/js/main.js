@@ -1,263 +1,121 @@
-/* ==========================================================================
-   PORTFOLIO CONTROLLER & STORY CHOREOGRAPHER
-   Coordinates WebGL 3D Scene, Chapter Stepper, Audio Feedback, & Tactile Tilt
-   ========================================================================== */
+// Progressive enhancement only: every section is readable without this file.
 
-import { ThreeScene } from './three-scene.js';
-import { sound } from './sound.js';
+const root = document.documentElement;
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-class PortfolioApp {
-    constructor() {
-        this.chapters = [
-            'intro',
-            'about',
-            'experience',
-            'projects',
-            'skills',
-            'contact'
-        ];
-        this.currentChapterIndex = 0;
-        
-        this.init();
-    }
+// 1. Theme toggle: follows the system until the visitor picks one.
+function initThemeToggle() {
+    const button = document.getElementById('theme-toggle');
+    if (!button) return;
 
-    init() {
-        // 1. Initialize Three.js 3D Engine
-        try {
-            this.threeScene = new ThreeScene('webgl-canvas');
-        } catch (e) {
-            console.warn('ThreeScene initialization error:', e);
-        }
+    const current = () => root.dataset.theme || (darkQuery.matches ? 'dark' : 'light');
+    const syncLabel = () => {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        button.setAttribute('aria-label', `Switch to ${next} theme`);
+    };
 
-        // 2. Initialize Core Subsystems
-        this.initPreloader();
-        this.initChapterStepper();
-        this.initChapterNav();
-        this.initScrollTracking();
-        this.initSoundToggle();
-        this.initTactileTilt();
-        this.initExploreButton();
-    }
-
-    /* --------------------------------------------------------------------------
-       1. Preloader Simulation & Entrance
-       -------------------------------------------------------------------------- */
-    initPreloader() {
-        const preloader = document.getElementById('preloader');
-        const bar = document.getElementById('preloader-bar');
-        const pct = document.getElementById('preloader-pct');
-
-        if (!preloader) return;
-
-        let progress = 0;
-        const interval = setInterval(() => {
-            progress += Math.floor(Math.random() * 14) + 10;
-            if (progress >= 100) {
-                progress = 100;
-                clearInterval(interval);
-
-                if (bar) bar.style.width = '100%';
-                if (pct) pct.textContent = '100%';
-
-                setTimeout(() => {
-                    preloader.classList.add('loaded');
-                    document.body.classList.remove('experience-loading');
-                    document.body.classList.add('sound-on');
-                    sound.playTransition();
-                }, 200);
-            } else {
-                if (bar) bar.style.width = `${progress}%`;
-                if (pct) pct.textContent = `${progress}%`;
-            }
-        }, 22);
-    }
-
-    /* --------------------------------------------------------------------------
-       2. Chapter Navigation (Left Circular Buttons)
-       -------------------------------------------------------------------------- */
-    initChapterNav() {
-        const navBtns = document.querySelectorAll('.nav-chapter-btn');
-
-        navBtns.forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const index = parseInt(btn.dataset.index, 10);
-                this.goToChapter(index);
-            });
-        });
-    }
-
-    /* --------------------------------------------------------------------------
-       3. Section Stepper (Prev / Next Buttons & Counter)
-       -------------------------------------------------------------------------- */
-    initChapterStepper() {
-        const prevBtn = document.getElementById('nav-step-prev');
-        const nextBtn = document.getElementById('nav-step-next');
-
-        if (prevBtn) {
-            prevBtn.addEventListener('click', () => {
-                if (this.currentChapterIndex > 0) {
-                    this.goToChapter(this.currentChapterIndex - 1);
-                } else {
-                    this.goToChapter(this.chapters.length - 1);
-                }
-            });
-        }
-
-        if (nextBtn) {
-            nextBtn.addEventListener('click', () => {
-                if (this.currentChapterIndex < this.chapters.length - 1) {
-                    this.goToChapter(this.currentChapterIndex + 1);
-                } else {
-                    this.goToChapter(0);
-                }
-            });
-        }
-    }
-
-    goToChapter(index) {
-        if (index < 0 || index >= this.chapters.length) return;
-        this.currentChapterIndex = index;
-
-        const targetId = this.chapters[index];
-        const targetEl = document.getElementById(targetId);
-
-        if (targetEl) {
-            targetEl.scrollIntoView({ behavior: 'smooth' });
-        }
-
-        this.updateActiveChapterUI(index);
-        sound.playClick();
-
-        if (this.threeScene) {
-            this.threeScene.setChapter(index);
-        }
-    }
-
-    updateActiveChapterUI(index) {
-        // Update Stepper Counter
-        const counterEl = document.getElementById('current-chapter-text');
-        if (counterEl) {
-            counterEl.textContent = String(index + 1).padStart(2, '0');
-        }
-
-        // Update Nav Chapter Buttons
-        const navBtns = document.querySelectorAll('.nav-chapter-btn');
-        navBtns.forEach((btn) => {
-            const btnIdx = parseInt(btn.dataset.index, 10);
-            if (btnIdx === index) {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
-        });
-    }
-
-    /* --------------------------------------------------------------------------
-       4. Scroll Tracking & Intersection Observer
-       -------------------------------------------------------------------------- */
-    initScrollTracking() {
-        const scrollBar = document.getElementById('scroll-indicator-bar');
-
-        // Scroll Progress Bar
-        window.addEventListener('scroll', () => {
-            const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-            const currentScroll = window.scrollY || window.pageYOffset;
-            const progress = totalHeight > 0 ? (currentScroll / totalHeight) * 100 : 0;
-
-            if (scrollBar) {
-                scrollBar.style.height = `${Math.min(Math.max(progress, 0), 100)}%`;
-            }
-        }, { passive: true });
-
-        // Section Intersection Observer
-        const chapterSections = document.querySelectorAll('.story-chapter');
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    const chapterIndex = parseInt(entry.target.dataset.chapterIndex, 10);
-                    if (!isNaN(chapterIndex) && chapterIndex !== this.currentChapterIndex) {
-                        this.currentChapterIndex = chapterIndex;
-                        this.updateActiveChapterUI(chapterIndex);
-                        if (this.threeScene) {
-                            this.threeScene.setChapter(chapterIndex);
-                        }
-                    }
-                }
-            });
-        }, { threshold: 0.45 });
-
-        chapterSections.forEach((section) => observer.observe(section));
-    }
-
-    /* --------------------------------------------------------------------------
-       5. Sound Toggle Controller
-       -------------------------------------------------------------------------- */
-    initSoundToggle() {
-        const soundBtn = document.getElementById('sound-button');
-        const soundStatus = document.getElementById('sound-status');
-
-        if (!soundBtn) return;
-
-        soundBtn.addEventListener('click', () => {
-            const isMuted = sound.toggleMute();
-            if (isMuted) {
-                if (soundStatus) soundStatus.textContent = 'off';
-                document.body.classList.remove('sound-on');
-            } else {
-                if (soundStatus) soundStatus.textContent = 'on';
-                document.body.classList.add('sound-on');
-            }
-        });
-    }
-
-    /* --------------------------------------------------------------------------
-       6. Tactile 3D Tilt Effect on Cards
-       -------------------------------------------------------------------------- */
-    initTactileTilt() {
-        const tiltCards = document.querySelectorAll('.tilt-card');
-
-        tiltCards.forEach((card) => {
-            card.addEventListener('mousemove', (e) => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-
-                const centerX = rect.width / 2;
-                const centerY = rect.height / 2;
-
-                const normX = (x - centerX) / centerX;
-                const normY = (y - centerY) / centerY;
-
-                const rotX = -normY * 5.0;
-                const rotY = normX * 5.0;
-
-                card.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-2px)`;
-            });
-
-            card.addEventListener('mouseleave', () => {
-                card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)';
-            });
-
-            card.addEventListener('mouseenter', () => {
-                sound.playHover();
-            });
-        });
-    }
-
-    /* --------------------------------------------------------------------------
-       7. Hero Explore Button
-       -------------------------------------------------------------------------- */
-    initExploreButton() {
-        const exploreBtn = document.getElementById('btnExplore');
-        if (exploreBtn) {
-            exploreBtn.addEventListener('click', () => {
-                this.goToChapter(2); // Jump straight to Experience
-            });
-        }
-    }
+    button.addEventListener('click', () => {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('theme', next); } catch { /* private mode */ }
+        syncLabel();
+    });
+    darkQuery.addEventListener('change', syncLabel);
+    syncLabel();
 }
 
-// Instantiate on DOM Ready
-document.addEventListener('DOMContentLoaded', () => {
-    window.portfolioApp = new PortfolioApp();
-});
+// 2. Mark the nav link of the section in view.
+function initActiveNav() {
+    const links = [...document.querySelectorAll('.nav-list a[href^="#"]')];
+    const sections = links.map((l) => document.querySelector(l.getAttribute('href'))).filter(Boolean);
+    if (!sections.length || !('IntersectionObserver' in window)) return;
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            links.forEach((link) => {
+                if (link.getAttribute('href') === `#${entry.target.id}`) link.setAttribute('aria-current', 'true');
+                else link.removeAttribute('aria-current');
+            });
+        });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    sections.forEach((s) => observer.observe(s));
+}
+
+// 3. Skill filter: highlight experience points and projects that use a skill.
+function initSkillFilter() {
+    const chips = [...document.querySelectorAll('.chip[data-skill]')];
+    const status = document.getElementById('filter-status');
+    // every item that can match; items without data-skills simply dim
+    const items = [...document.querySelectorAll('.role-points li, .mini-list li, .project-row, .project-card')];
+    if (!chips.length) return;
+
+    const apply = (skill, label) => {
+        let count = 0;
+        items.forEach((el) => {
+            const skills = (el.dataset.skills || '').split(/\s+/);
+            const match = skill && skills.includes(skill);
+            el.classList.toggle('is-match', Boolean(match));
+            el.classList.toggle('is-dim', Boolean(skill) && !match);
+            if (match) count += 1;
+        });
+        status.textContent = skill
+            ? `${count} ${count === 1 ? 'item uses' : 'items use'} ${label}. Press the chip again to clear.`
+            : '';
+    };
+
+    chips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+            const on = chip.getAttribute('aria-pressed') !== 'true';
+            chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
+            chip.setAttribute('aria-pressed', String(on));
+            apply(on ? chip.dataset.skill : null, chip.textContent.trim());
+        });
+    });
+}
+
+// 4. Print / save as PDF (the print stylesheet turns the page into a CV).
+function initPrint() {
+    const button = document.getElementById('print-cv');
+    if (button) button.addEventListener('click', () => window.print());
+}
+
+// 5. Copy email with visible and announced feedback.
+function initCopyEmail() {
+    const button = document.getElementById('copy-email');
+    const status = document.getElementById('copy-status');
+    if (!button) return;
+    if (!navigator.clipboard) { button.hidden = true; return; }
+
+    const label = button.querySelector('.copy-label');
+    let timer;
+    button.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(button.dataset.email);
+            label.textContent = 'Copied';
+            button.dataset.copied = 'true';
+            status.textContent = 'Email address copied to clipboard';
+        } catch {
+            label.textContent = 'Copy failed';
+            status.textContent = 'Could not copy. Use the email link instead.';
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            label.textContent = 'Copy email';
+            delete button.dataset.copied;
+            status.textContent = '';
+        }, 2000);
+    });
+}
+
+function initYear() {
+    const year = document.getElementById('year');
+    if (year) year.textContent = String(new Date().getFullYear());
+}
+
+initThemeToggle();
+initActiveNav();
+initSkillFilter();
+initPrint();
+initCopyEmail();
+initYear();

@@ -7,15 +7,7 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets',
     sourcemap: true,
-    minify: 'esbuild',
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          anime: ['animejs'],
-          three: ['three']
-        }
-      }
-    }
+    minify: 'esbuild'
   },
   server: {
     port: 3000,
